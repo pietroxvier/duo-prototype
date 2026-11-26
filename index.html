@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<!-- PROTOTIPO — nao e integracao nativa. Replica web da SPEC.md do painel Duo. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Duo — Protótipo (web)</title>
+<style>
+  :root{
+    --bg:#0E1116; --panel:#161A22; --row:#1E2430; --rowAlt:#232A38; --divider:#2A3140;
+    --text:#F2F4F8; --text2:#9AA4B2;
+    --available:#35C759; --probing:#6C8CFF; --pending:#FFB020; --accepted:#2F7BFF;
+    --refused:#FF4D4F; --timeout:#8A94A6; --error:#FF4D4F; --btn:#2F7BFF; --btn2:#333B4A;
+    --avatar:#3A4458;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 50% -10%, #1b2230 0%, var(--bg) 60%);
+    color:var(--text); font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+    display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .prototype-badge{
+    position:fixed; top:10px; left:50%; transform:translateX(-50%);
+    font-size:12px; letter-spacing:.04em; color:var(--text2);
+    background:#00000066; border:1px solid var(--divider); padding:4px 10px; border-radius:999px;
+  }
+  .panel{
+    width:min(960px,100%); height:min(720px,92vh); background:var(--panel);
+    border:1px solid var(--divider); border-radius:16px; display:flex; flex-direction:column;
+    overflow:hidden; box-shadow:0 24px 80px #00000088; position:relative;
+  }
+  header{
+    display:flex; align-items:center; gap:12px; padding:18px 22px 8px;
+  }
+  header .titles{display:flex; flex-direction:column; gap:2px; flex:1}
+  header h1{margin:0; font-size:28px; letter-spacing:.01em}
+  header p{margin:0; color:var(--text2); font-size:14px}
+  .btn-close{
+    background:var(--btn2); color:var(--text); border:none; border-radius:10px;
+    padding:10px 16px; font-size:14px; cursor:pointer;
+  }
+  .btn-close:hover{filter:brightness(1.12)}
+  .toolbar{display:flex; gap:10px; padding:6px 22px 12px}
+  .toolbar input{
+    flex:0 0 320px; max-width:100%; background:var(--row); color:var(--text);
+    border:1px solid var(--divider); border-radius:10px; padding:9px 12px; font-size:14px; outline:none;
+  }
+  .toolbar input::placeholder{color:var(--text2); font-style:italic}
+  .viewport{
+    position:relative; flex:1; margin:0 22px 22px; border-radius:12px; overflow:hidden;
+    background:#0c0f15; border:1px solid var(--divider);
+  }
+  .list{position:absolute; inset:0; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:8px}
+  .list::-webkit-scrollbar{width:10px}
+  .list::-webkit-scrollbar-thumb{background:#2a3140; border-radius:8px}
+  .row{
+    display:flex; align-items:center; gap:12px; background:var(--row);
+    border:1px solid var(--divider); border-radius:12px; padding:10px 12px; min-height:68px;
+  }
+  .row:nth-child(even){background:var(--rowAlt)}
+  .avatar{
+    width:44px; height:44px; border-radius:12px; background:var(--avatar);
+    display:flex; align-items:center; justify-content:center; font-weight:700; color:#dfe6f2; flex:0 0 auto;
+  }
+  .info{flex:1; min-width:120px; display:flex; flex-direction:column; gap:2px; overflow:hidden}
+  .name{font-size:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .level{font-size:13px; color:var(--text2)}
+  .badge{
+    display:inline-flex; align-items:center; gap:8px; min-width:190px; padding:8px 12px;
+    border-radius:999px; font-size:14px; font-weight:600; justify-content:center;
+  }
+  .row .invite{
+    border:none; border-radius:10px; padding:10px 16px; font-size:14px; font-weight:600;
+    color:#fff; background:var(--btn); cursor:pointer; min-width:130px;
+  }
+  .row .invite:disabled{opacity:.55; cursor:not-allowed}
+  .spinner{
+    width:14px; height:14px; border-radius:50%;
+    border:2px solid currentColor; border-right-color:transparent; display:inline-block;
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* global overlays */
+  .overlay{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#0c0f15}
+  .overlay.hidden{display:none}
+  .bigspinner{width:48px;height:48px;border-radius:50%;border:4px solid var(--probing);border-right-color:transparent;animation:spin 1s linear infinite}
+  .empty-icon{width:72px;height:72px;border-radius:18px;background:var(--avatar)}
+  .empty-title{font-size:22px;font-weight:700}
+  .empty-body{color:var(--text2)}
+  .error-card{background:var(--panel);border:1px solid var(--divider);border-radius:14px;padding:26px 28px;width:min(520px,86%);text-align:center}
+  .error-card h3{color:var(--error);margin:0 0 8px}
+  .error-card p{color:var(--text2);margin:0 0 18px}
+  .error-card button{background:var(--btn);color:#fff;border:none;border-radius:10px;padding:11px 22px;font-size:14px;font-weight:600;cursor:pointer}
+  /* QA bar */
+  .qa{
+    position:fixed; bottom:10px; left:50%; transform:translateX(-50%);
+    display:flex; gap:8px; flex-wrap:wrap; justify-content:center;
+    background:#00000088; border:1px solid var(--divider); padding:8px; border-radius:12px; backdrop-filter:blur(4px);
+  }
+  .qa button{background:#232a38;color:var(--text);border:1px solid var(--divider);border-radius:8px;padding:7px 11px;font-size:12px;cursor:pointer}
+  .qa button:hover{background:#2b3444}
+  @media (max-width:560px){
+    .badge{min-width:0; font-size:12px}
+    .row .invite{min-width:96px; padding:9px 10px}
+    .toolbar input{flex:1 1 auto}
+  }
+</style>
+</head>
+<body>
+  <div class="prototype-badge">PROTÓTIPO — não é integração nativa</div>
+
+  <section class="panel" id="panel">
+    <header>
+      <div class="titles">
+        <h1>Duo</h1>
+        <p>Selecione um amigo para jogar em dupla</p>
+      </div>
+      <button class="btn-close" id="btnClose">Fechar</button>
+    </header>
+    <div class="toolbar">
+      <input id="search" type="text" placeholder="Buscar amigo..." />
+    </div>
+    <div class="viewport" id="viewport">
+      <div class="list" id="list"></div>
+
+      <!-- Loading -->
+      <div class="overlay" id="loading">
+        <div class="bigspinner"></div>
+        <div style="color:var(--text2)">Carregando amigos...</div>
+      </div>
+
+      <!-- Empty -->
+      <div class="overlay hidden" id="empty">
+        <div class="empty-icon"></div>
+        <div class="empty-title">Nenhum amigo disponivel</div>
+        <div class="empty-body">Amigos online aparecem aqui</div>
+      </div>
+
+      <!-- Error -->
+      <div class="overlay hidden" id="error">
+        <div class="error-card">
+          <h3>Nao foi possivel carregar</h3>
+          <p>Verifique sua conexao e tente novamente.</p>
+          <button id="btnRetry">Tentar novamente</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="qa">
+    <button data-qa="accept">Simular Aceite</button>
+    <button data-qa="refuse">Simular Recusa</button>
+    <button data-qa="toggle">Alternar Status</button>
+    <button data-qa="error">Erro Global</button>
+    <button data-qa="retry">Retry</button>
+    <button data-qa="close">Abrir/Fechar</button>
+  </div>
+
+<script>
+"use strict";
+/* ===================== Mock data (SPEC §4.1) ===================== */
+const STATUS = { Offline:0, Online:2, Away:3, DND:4, LFG:5, Playing:6, Invisible:7 };
+const MY_ID = 1008;
+const MAX_INVITES = 2;
+const REQUEST_SECONDS = 3;   // sondagem
+const INVITE_SECONDS = 20;   // convite
+const ACCEPTED_SECONDS = 2;
+const REFUSED_SECONDS = 3;
+const TIMEOUT_SECONDS = 3;
+
+const entries = [
+  {id:1001,name:"Bruno",   level:12,status:STATUS.Online, create:100,accepted:true, outcome:"accept", acceptDelay:5},
+  {id:1002,name:"Carla",   level:7, status:STATUS.Online, create:200,accepted:true, outcome:"refuse", refuseDelay:6},
+  {id:1003,name:"Diego",   level:20,status:STATUS.Online, create:300,accepted:true, outcome:"timeout"},
+  {id:1004,name:"Elisa",   level:3, status:STATUS.Online, create:400,accepted:true, outcome:"accept", acceptDelay:5},
+  {id:1005,name:"Felipe",  level:15,status:STATUS.Playing,create:500,accepted:true}, // Playing -> excluido
+  {id:1006,name:"Gabriela",level:9, status:STATUS.Offline,create:600,accepted:true}, // Offline -> excluido
+  {id:1007,name:"Hugo",    level:22,status:STATUS.Online, create:700,accepted:true, inParty:true}, // em party
+  {id:1008,name:"Voce",    level:30,status:STATUS.Online, create:800,accepted:true, isSelf:true},   // self
+  {id:1009,name:"Marina",  level:5, status:STATUS.Online, create:150,accepted:true, outcome:"accept", acceptDelay:5},
+  {id:1010,name:"Nina",    level:11,status:STATUS.Online, create:250,accepted:true, outcome:"refuse", refuseDelay:6},
+  {id:1011,name:"Otto",    level:8, status:STATUS.Online, create:350,accepted:true, outcome:"timeout"},
+];
+
+/* ===================== Service (SPEC §4.2/§4.3) ===================== */
+const invites = new Set(); // _sendedInvites
+function getSnapshot(){
+  const q = (document.getElementById("search").value || "").trim().toLowerCase();
+  return entries
+    .filter(e => !e.isSelf && !e.inParty && e.accepted && e.status === STATUS.Online)
+    .filter(e => q === "" || e.name.toLowerCase().includes(q))
+    .sort((a,b)=> b.create - a.create);
+}
+function probeSucceeds(id){ const e = entries.find(x=>x.id===id); return !!e && e.status===STATUS.Online; }
+function tryBeginInvite(id){ if(invites.size >= MAX_INVITES) return false; invites.add(id); return true; }
+function endInvite(id){ invites.delete(id); }
+function clearAllInvites(){ invites.clear(); }
+function invitePlan(id){
+  const e = entries.find(x=>x.id===id);
+  if(!e) return {outcome:"timeout", delay:INVITE_SECONDS};
+  if(e.outcome==="accept") return {outcome:"accept", delay:e.acceptDelay||5};
+  if(e.outcome==="refuse") return {outcome:"refuse", delay:e.refuseDelay||6};
+  return {outcome:"timeout", delay:INVITE_SECONDS};
+}
+
+/* ===================== Row state machine (SPEC §3/§5) ===================== */
+const ROW = { IDLE:"IDLE", PROBING:"PROBING", INVITE_SENT:"INVITE_SENT", ACCEPTED:"ACCEPTED", REFUSED:"REFUSED", TIMEOUT:"TIMEOUT", CANCELLED:"CANCELLED", ERROR_ROW:"ERROR_ROW" };
+const BUSY = new Set([ROW.PROBING, ROW.INVITE_SENT, ROW.ACCEPTED]);
+const FEEDBACK = new Set([ROW.PROBING, ROW.INVITE_SENT, ROW.ACCEPTED, ROW.REFUSED, ROW.TIMEOUT]);
+
+class Row {
+  constructor(entry){ this.entry=entry; this.state=ROW.IDLE; this.timers=[]; this.build(); this.setState(ROW.IDLE); }
+  build(){
+    const el = document.createElement("div"); el.className="row";
+    el.innerHTML = `
+      <div class="avatar"></div>
+      <div class="info"><div class="name"></div><div class="level"></div></div>
+      <div class="badge"><span class="badge-dot"></span><span class="badge-text"></span></div>
+      <button class="invite"></button>`;
+    this.el = el;
+    this.avatar = el.querySelector(".avatar");
+    this.name = el.querySelector(".name");
+    this.level = el.querySelector(".level");
+    this.badge = el.querySelector(".badge");
+    this.badgeText = el.querySelector(".badge-text");
+    this.badgeDot = el.querySelector(".badge-dot");
+    this.btn = el.querySelector(".invite");
+    this.btn.addEventListener("click", ()=>this.onClick());
+    this.updateEntry();
+  }
+  updateEntry(){
+    this.name.textContent = this.entry.name;
+    this.level.textContent = "Lv. " + this.entry.level;
+    this.avatar.textContent = (this.entry.name[0]||"?").toUpperCase();
+  }
+  clearTimers(){ this.timers.forEach(t=>clearTimeout(t)); this.timers=[]; }
+  after(ms,fn){ this.timers.push(setTimeout(fn, ms)); }
+  onClick(){
+    switch(this.state){
+      case ROW.IDLE: case ROW.REFUSED: case ROW.TIMEOUT: case ROW.ERROR_ROW: this.startProbing(); break;
+      case ROW.INVITE_SENT: this.cancelInvite(); break;
+      default: break;
+    }
+  }
+  startProbing(){
+    this.clearTimers(); this.setState(ROW.PROBING);
+    this.after(REQUEST_SECONDS*1000, ()=>{
+      if(this.state!==ROW.PROBING) return;
+      if(probeSucceeds(this.entry.id)) this.enterInviteSent();
+      else this.enterTimeout();
+    });
+  }
+  enterInviteSent(){
+    if(!tryBeginInvite(this.entry.id)){ this.setState(ROW.ERROR_ROW); return; }
+    this.setState(ROW.INVITE_SENT);
+    const plan = invitePlan(this.entry.id);
+    const start = Date.now();
+    const tick = ()=>{
+      if(this.state!==ROW.INVITE_SENT) return;
+      const elapsed = (Date.now()-start)/1000;
+      if(plan.outcome==="accept" && elapsed>=plan.delay){ endInvite(this.entry.id); this.setState(ROW.ACCEPTED); this.after(ACCEPTED_SECONDS*1000, ()=>this.autoIdle(ROW.ACCEPTED)); return; }
+      if(plan.outcome==="refuse" && elapsed>=plan.delay){ endInvite(this.entry.id); this.setState(ROW.REFUSED); this.after(REFUSED_SECONDS*1000, ()=>this.autoIdle(ROW.REFUSED)); return; }
+      const remaining = Math.max(0, Math.ceil(INVITE_SECONDS - elapsed));
+      this.badgeText.textContent = "Convite enviado ("+remaining+"s)";
+      if(elapsed >= INVITE_SECONDS){ endInvite(this.entry.id); this.enterTimeout(); return; }
+      this.timers.push(setTimeout(tick, 200));
+    };
+    tick();
+  }
+  cancelInvite(){
+    if(this.state!==ROW.INVITE_SENT) return;
+    this.clearTimers(); endInvite(this.entry.id);
+    this.state = ROW.CANCELLED; this.setState(ROW.IDLE);
+    refresh(); // reavalia lista (linha pode ter saído)
+  }
+  enterTimeout(){ this.clearTimers(); this.setState(ROW.TIMEOUT); this.after(TIMEOUT_SECONDS*1000, ()=>this.autoIdle(ROW.TIMEOUT)); }
+  autoIdle(expected){
+    if(this.state===expected){ this.setState(ROW.IDLE); refresh(); }
+  }
+  onStatusChanged(newStatus){
+    if(this.entry.id && this.state===ROW.PROBING && newStatus!==STATUS.Online) this.enterTimeout();
+  }
+  onAccepted(){ if(this.state!==ROW.INVITE_SENT) return; this.clearTimers(); endInvite(this.entry.id); this.setState(ROW.ACCEPTED); this.after(ACCEPTED_SECONDS*1000, ()=>this.autoIdle(ROW.ACCEPTED)); }
+  onRefused(){ if(this.state!==ROW.INVITE_SENT) return; this.clearTimers(); endInvite(this.entry.id); this.setState(ROW.REFUSED); this.after(REFUSED_SECONDS*1000, ()=>this.autoIdle(ROW.REFUSED)); }
+
+  setState(s){
+    this.state = s;
+    let color, text, btn, disabled=false, spinner=false;
+    switch(s){
+      case ROW.PROBING:    color="var(--probing)"; text="Conectando..."; btn="Aguardando..."; disabled=true; spinner=true; break;
+      case ROW.INVITE_SENT:color="var(--pending)"; text="Convite enviado (20s)"; btn="Cancelar"; break;
+      case ROW.ACCEPTED:  color="var(--accepted)"; text="Aceitou"; btn="Jogando"; disabled=true; break;
+      case ROW.REFUSED:   color="var(--refused)"; text="Recusado"; btn="Convidar"; break;
+      case ROW.TIMEOUT:   color="var(--timeout)"; text="Sem resposta"; btn="Convidar"; break;
+      case ROW.ERROR_ROW:color="var(--error)"; text="Erro"; btn="Tentar"; break;
+      default:            color="var(--available)"; text="Disponivel"; btn="Convidar"; break; // IDLE/CANCELLED
+    }
+    this.badge.style.color = color;
+    this.badge.style.background = "color-mix(in srgb, "+color+" 22%, transparent)";
+    if(s!==ROW.INVITE_SENT) this.badgeText.textContent = text;
+    this.badgeDot.style.display = spinner ? "inline-block" : "none";
+    this.badgeDot.className = spinner ? "spinner" : "badge-dot";
+    this.btn.textContent = btn;
+    this.btn.disabled = disabled;
+  }
+  isBusy(){ return BUSY.has(this.state); }
+  hasActiveFeedback(){ return FEEDBACK.has(this.state); }
+}
+
+/* ===================== List view (SPEC §4.3/§6) ===================== */
+const listEl = document.getElementById("list");
+const activeRows = new Map(); // id -> Row
+let panelState = "LOADING";
+
+function reconcile(){
+  const snap = getSnapshot();
+  const seen = new Set();
+  for(const entry of snap){
+    seen.add(entry.id);
+    if(!activeRows.has(entry.id)){
+      const row = new Row(entry);
+      activeRows.set(entry.id, row);
+    } else {
+      activeRows.get(entry.id).entry = entry;
+      activeRows.get(entry.id).updateEntry();
+    }
+  }
+  // remove rows not in snapshot and without active feedback
+  for(const [id,row] of [...activeRows]){
+    if(!seen.has(id) && !row.hasActiveFeedback()){
+      row.clearTimers(); row.el.remove(); activeRows.delete(id);
+    }
+  }
+  // order siblings per snapshot (busy-outside-snapshot pushed to end naturally)
+  listEl.innerHTML = "";
+  for(const entry of snap){ const row = activeRows.get(entry.id); if(row) listEl.appendChild(row.el); }
+  // append any busy rows that left the snapshot (keep visible feedback)
+  for(const [id,row] of activeRows){ if(!seen.has(id)) listEl.appendChild(row.el); }
+}
+
+/* ===================== Panel states (SPEC §4.4) ===================== */
+const loadingEl = document.getElementById("loading");
+const emptyEl = document.getElementById("empty");
+const errorEl = document.getElementById("error");
+const listWrap = document.getElementById("viewport");
+
+function setPanel(state){
+  panelState = state;
+  loadingEl.classList.toggle("hidden", state!=="LOADING");
+  emptyEl.classList.toggle("hidden", state!=="EMPTY");
+  errorEl.classList.toggle("hidden", state!=="ERROR");
+  listEl.style.display = (state==="READY") ? "flex" : "none";
+  if(state==="ERROR"){ clearAllInvites(); }
+}
+function evaluate(){
+  if(panelState==="ERROR") return;
+  setPanel(getSnapshot().length>0 ? "READY" : "EMPTY");
+}
+let loadTimer=null;
+function startLoading(){
+  if(loadTimer) clearTimeout(loadTimer);
+  setPanel("LOADING");
+  loadTimer = setTimeout(()=>{ loadTimer=null; if(panelState==="ERROR") return; reconcile(); evaluate(); }, 500);
+}
+function refresh(){ if(panelState==="ERROR"||panelState==="LOADING") return; reconcile(); evaluate(); }
+
+/* ===================== QA controls ===================== */
+function firstPendingInvite(){ return invites.values().next().value; }
+document.querySelectorAll("[data-qa]").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    const qa = b.getAttribute("data-qa");
+    if(qa==="accept"){ const id=firstPendingInvite(); if(id){ const r=activeRows.get(id); if(r) r.onAccepted(); } }
+    else if(qa==="refuse"){ const id=firstPendingInvite(); if(id){ const r=activeRows.get(id); if(r) r.onRefused(); } }
+    else if(qa==="toggle"){
+      const e = entries.find(x=>!x.isSelf && !x.inParty && x.accepted && x.status===STATUS.Online)
+             || entries.find(x=>!x.isSelf && x.status===STATUS.Offline);
+      if(e){ const wasOnline = e.status===STATUS.Online; e.status = wasOnline?STATUS.Offline:STATUS.Online;
+        const r = activeRows.get(e.id); if(r) r.onStatusChanged(e.status); refresh(); }
+    }
+    else if(qa==="error"){ setPanel("ERROR"); }
+    else if(qa==="retry"){ startLoading(); }
+    else if(qa==="close"){ const p=document.getElementById("panel"); p.style.display = (p.style.display==="none")?"flex":"none"; }
+  });
+});
+document.getElementById("btnRetry").addEventListener("click", startLoading);
+document.getElementById("btnClose").addEventListener("click", ()=>{ document.getElementById("panel").style.display="none"; });
+document.getElementById("search").addEventListener("input", ()=>{ if(panelState==="READY"||panelState==="EMPTY") refresh(); });
+
+/* ===================== Boot ===================== */
+startLoading();
+</script>
+</body>
+</html>
