@@ -5,6 +5,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Duo — Protótipo</title>
+<meta name="description" content="Protótipo isolado da UI do modo Duo (2 pessoas) reconstruído do export Unity. Não é integração nativa." />
 <style>
   @font-face{font-family:'LilitaOne';src:url('assets/lilitaone.ttf') format('truetype');font-display:swap}
   @font-face{font-family:'Jost';src:url('assets/jost-semibold.ttf') format('truetype');font-weight:600;font-display:swap}
@@ -38,8 +39,8 @@
   header .titles{display:flex; flex-direction:column; gap:0; flex:1}
   header h1{
     margin:0; font-family:'LilitaOne'; font-size:34px; letter-spacing:.02em; line-height:1;
-    color:#fff; -webkit-text-stroke:2px var(--dark);
-    text-shadow:0 3px 0 var(--dark), 0 0 1px var(--dark);
+    color:#ffffff;
+    text-shadow:0 2px 0 var(--dark), 0 0 4px var(--dark), 0 0 12px rgba(13,12,17,.55);
   }
   header p{margin:2px 0 0; color:var(--text2); font-size:14px}
   .btn-close{
@@ -85,7 +86,7 @@
   .badge{
     display:inline-flex; align-items:center; gap:8px; min-width:200px; padding:8px 14px;
     border-radius:999px; font-family:'LilitaOne'; font-size:15px; justify-content:center;
-    color:var(--dark); background:#ffffff;
+    color:var(--green); background:rgba(13,12,17,.55);
   }
   .badge .dot{width:14px;height:14px;border-radius:50%;background:currentColor;flex:0 0 auto}
   .row .invite{
@@ -119,6 +120,9 @@
   }
   .qa button{font-family:'Jost';background:#ffffff1a;color:var(--text);border:1px solid #ffffff33;border-radius:9px;padding:7px 12px;font-size:12px;cursor:pointer}
   .qa button:hover{background:#ffffff2e}
+  button:focus-visible, input:focus-visible{outline:3px solid var(--gold); outline-offset:2px}
+  .row .invite:not(:disabled):hover{filter:brightness(1.08)}
+  .btn-close:hover{filter:brightness(1.08)}
   @media (max-width:640px){
     .badge{min-width:0;font-size:12px}
     .row .invite{min-width:104px}
@@ -130,7 +134,7 @@
 <body>
   <div class="prototype-badge">PROTÓTIPO — não é integração nativa</div>
 
-  <section class="panel" id="panel">
+  <main class="panel" id="panel">
     <header>
       <div class="titles">
         <h1>Duo</h1>
@@ -157,7 +161,7 @@
         </div>
       </div>
     </div>
-  </section>
+  </main>
 
   <div class="qa">
     <button data-qa="accept">Simular Aceite</button>
@@ -275,13 +279,13 @@ class Row{
       case ROW.PROBING:    color="var(--blue)";   text="Conectando..."; btn="Aguardando..."; disabled=true; spinner=true; secondary=true; break;
       case ROW.INVITE_SENT:color="var(--gold)";   text="Convite enviado (20s)"; btn="Cancelar"; secondary=true; break;
       case ROW.ACCEPTED:  color="var(--green)";  text="Aceitou"; btn="Jogando"; disabled=true; break;
-      case ROW.REFUSED:   color="var(--red)";    text="Recusado"; btn="Convidar"; break;
+      case ROW.REFUSED:   color="#FF5A4D";   text="Recusado"; btn="Convidar"; break;
       case ROW.TIMEOUT:   color="var(--grey)";   text="Sem resposta"; btn="Convidar"; break;
-      case ROW.ERROR_ROW: color="var(--red)";    text="Erro"; btn="Tentar"; break;
+      case ROW.ERROR_ROW: color="#FF5A4D";   text="Erro"; btn="Tentar"; break;
       default:            color="var(--green)";  text="Disponivel"; btn="Convidar"; break;
     }
-    this.badge.style.color=color; this.badge.style.background="#ffffff";
-    this.badge.style.boxShadow="inset 0 0 0 3px "+color;
+    this.badge.style.color=color; this.badge.style.background="rgba(13,12,17,.55)";
+    this.badge.style.boxShadow="inset 0 0 0 2px "+color;
     if(s!==ROW.INVITE_SENT)this.badgeText.textContent=text;
     this.spinner.style.display=spinner?"inline-block":"none";
     this.btn.textContent=btn; this.btn.disabled=disabled;
